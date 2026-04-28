@@ -1,0 +1,57 @@
+[
+  {
+    "name": "ログインページ読み込み",
+    "passed": true,
+    "details": "勤怠管理システム"
+  },
+  {
+    "name": "管理者ログインボタン存在",
+    "passed": false,
+    "details": ""
+  },
+  {
+    "name": "ログインボタン有効",
+    "passed": false,
+    "details": ""
+  },
+  {
+    "name": "従業員管理リンク存在",
+    "passed": false,
+    "details": ""
+  },
+  {
+    "name": "新規登録ボタン存在",
+    "passed": false,
+    "details": ""
+  },
+  {
+    "name": "CSV出力ページ",
+    "passed": true,
+    "details": "CSV出力"
+  },
+  {
+    "name": "ログアウト完了",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "name": "従業員ログイン",
+    "passed": false,
+    "details": "page.waitForURL: Timeout 10000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"http://localhost:3000/\" until \"load\"\n============================================================"
+  },
+  {
+    "name": "出勤・退勤ボタン",
+    "passed": false,
+    "details": ""
+  },
+  {
+    "name": "勤務場所選択肢",
+    "passed": true,
+    "details": "選択肢: 2個"
+  },
+  {
+    "name": "スマートフォン対応",
+    "passed": true,
+    "details": "375×667px に変更"
+  }
+]

@@ -1,232 +1,247 @@
-import Database from 'better-sqlite3';
-import path from 'path';
+import { Pool } from 'pg';
 import { hashSync, compareSync } from 'bcryptjs';
 
-const dbPath = path.join(process.cwd(), 'attendance.db');
+let pool: Pool | null = null;
 
-let db: Database.Database | null = null;
-
-export function getDb(): Database.Database {
-  if (!db) {
-    db = new Database(dbPath);
-    db.pragma('journal_mode = WAL');
-    initializeDb();
+function getPool(): Pool {
+  if (!pool) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error('DATABASE_URL environment variable is not set');
+    }
+    pool = new Pool({ connectionString });
   }
-  return db;
+  return pool;
 }
 
-function initializeDb() {
-  const database = getDb();
+async function query(text: string, params?: any[]) {
+  const result = await getPool().query(text, params);
+  return result.rows;
+}
 
+async function queryOne(text: string, params?: any[]) {
+  const rows = await query(text, params);
+  return rows[0];
+}
+
+export async function initializeDb() {
   // スキーマバージョン管理
-  database.exec(`
+  await query(`
     CREATE TABLE IF NOT EXISTS schema_version (
       version INTEGER NOT NULL
-    );
+    )
   `);
 
-  let schemaVersion = database
-    .prepare('SELECT version FROM schema_version LIMIT 1')
-    .get() as { version: number } | undefined;
+  const versionResult = await query(`
+    SELECT version FROM schema_version LIMIT 1
+  `);
+
+  let schemaVersion = versionResult[0]?.version;
 
   if (!schemaVersion) {
     // 新規インストール
-    createSchema();
-    database.prepare('INSERT INTO schema_version VALUES (1)').run();
-    schemaVersion = { version: 1 };
+    await createSchema();
+    await query(`INSERT INTO schema_version VALUES (1)`);
+    schemaVersion = 1;
 
     // Create default sample employee for fresh database
     const pinHash = hashSync('0000', 10);
-    database
-      .prepare('INSERT OR IGNORE INTO employees (employeeNo, name, pinHash) VALUES (?, ?, ?)')
-      .run('0001', 'Admin User', pinHash);
+    await query(
+      `INSERT INTO employees (employeeNo, name, pinHash) VALUES ($1, $2, $3)
+       ON CONFLICT (employeeNo) DO NOTHING`,
+      ['0001', 'Admin User', pinHash]
+    );
   }
 
   // Run all pending migrations
-  if (schemaVersion.version === 1) {
-    // v1 -> v2: employees テーブル追加、attendance テーブル再構築
-    migrateToV2();
-    database.prepare('UPDATE schema_version SET version = 2').run();
-    schemaVersion.version = 2;
+  if (schemaVersion === 1) {
+    await migrateToV2();
+    await query(`UPDATE schema_version SET version = 2`);
+    schemaVersion = 2;
   }
 
-  if (schemaVersion.version === 2) {
-    // v2 -> v3: leave_requests と admin_notifications テーブル追加
-    migrateToV3();
-    database.prepare('UPDATE schema_version SET version = 3').run();
-    schemaVersion.version = 3;
+  if (schemaVersion === 2) {
+    await migrateToV3();
+    await query(`UPDATE schema_version SET version = 3`);
+    schemaVersion = 3;
   }
 
   // Always ensure isApproved column exists in leave_requests
-  ensureIsApprovedColumn();
+  await ensureIsApprovedColumn();
 }
 
-function createSchema() {
-  const database = getDb();
-
-  database.exec(`
+async function createSchema() {
+  await query(`
     CREATE TABLE IF NOT EXISTS employees (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      employeeNo  TEXT    NOT NULL UNIQUE,
-      name        TEXT    NOT NULL,
-      pinHash     TEXT    NOT NULL,
-      isActive    INTEGER NOT NULL DEFAULT 1,
-      createdAt   DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
+      id          SERIAL PRIMARY KEY,
+      employeeNo  TEXT NOT NULL UNIQUE,
+      name        TEXT NOT NULL,
+      pinHash     TEXT NOT NULL,
+      isActive    SMALLINT NOT NULL DEFAULT 1,
+      createdAt   TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
 
+  await query(`
     CREATE TABLE IF NOT EXISTS attendance (
-      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      id           SERIAL PRIMARY KEY,
       employeeId   INTEGER NOT NULL REFERENCES employees(id),
-      date         TEXT    NOT NULL,
+      date         TEXT NOT NULL,
       checkinTime  TEXT,
       checkoutTime TEXT,
-      workHours    REAL,
+      workHours    DOUBLE PRECISION,
       location     TEXT,
-      createdAt    DATETIME DEFAULT CURRENT_TIMESTAMP,
+      createdAt    TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE(employeeId, date)
-    );
+    )
   `);
 }
 
-function migrateToV2() {
-  const database = getDb();
-
+async function migrateToV2() {
   // 既存テーブルを確認
-  const tables = database
-    .prepare("SELECT name FROM sqlite_master WHERE type='table'")
-    .all() as Array<{ name: string }>;
+  const tablesResult = await query(`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public'
+  `);
 
-  const hasOldAttendance = tables.some((t) => t.name === 'attendance');
-  const hasEmployees = tables.some((t) => t.name === 'employees');
+  const tableNames = tablesResult.map((t: any) => t.table_name);
+  const hasOldAttendance = tableNames.includes('attendance');
+  const hasEmployees = tableNames.includes('employees');
 
   if (!hasEmployees) {
-    database.exec(`
+    await query(`
       CREATE TABLE IF NOT EXISTS employees (
-        id          INTEGER PRIMARY KEY AUTOINCREMENT,
-        employeeNo  TEXT    NOT NULL UNIQUE,
-        name        TEXT    NOT NULL,
-        pinHash     TEXT    NOT NULL,
-        isActive    INTEGER NOT NULL DEFAULT 1,
-        createdAt   DATETIME DEFAULT CURRENT_TIMESTAMP
-      );
+        id          SERIAL PRIMARY KEY,
+        employeeNo  TEXT NOT NULL UNIQUE,
+        name        TEXT NOT NULL,
+        pinHash     TEXT NOT NULL,
+        isActive    SMALLINT NOT NULL DEFAULT 1,
+        createdAt   TIMESTAMPTZ DEFAULT NOW()
+      )
     `);
   }
 
   if (hasOldAttendance) {
     // 既存の attendance テーブルをバックアップして再構築
-    database.exec(`
-      ALTER TABLE attendance RENAME TO attendance_old;
+    await query(`ALTER TABLE attendance RENAME TO attendance_old`);
 
+    await query(`
       CREATE TABLE IF NOT EXISTS attendance (
-        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        id           SERIAL PRIMARY KEY,
         employeeId   INTEGER NOT NULL REFERENCES employees(id),
-        date         TEXT    NOT NULL,
+        date         TEXT NOT NULL,
         checkinTime  TEXT,
         checkoutTime TEXT,
-        workHours    REAL,
+        workHours    DOUBLE PRECISION,
         location     TEXT,
-        createdAt    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        createdAt    TIMESTAMPTZ DEFAULT NOW(),
         UNIQUE(employeeId, date)
-      );
-
-      INSERT INTO attendance (id, employeeId, date, checkinTime, checkoutTime, workHours, createdAt)
-      SELECT id, 1, date, checkinTime, checkoutTime, workHours, createdAt FROM attendance_old;
-
-      DROP TABLE attendance_old;
+      )
     `);
 
-    // デフォルト従業員を作成（既存データ用）
-    const exists = database
-      .prepare("SELECT COUNT(*) as count FROM employees WHERE employeeNo = '0001'")
-      .get() as { count: number };
+    await query(`
+      INSERT INTO attendance (id, employeeId, date, checkinTime, checkoutTime, workHours, createdAt)
+      SELECT id, 1, date, checkinTime, checkoutTime, workHours, createdAt FROM attendance_old
+    `);
 
-    if (exists.count === 0) {
+    await query(`DROP TABLE attendance_old`);
+
+    // デフォルト従業員を作成（既存データ用）
+    const exists = await query(
+      `SELECT COUNT(*) as count FROM employees WHERE employeeNo = $1`,
+      ['0001']
+    );
+
+    if (exists[0].count === 0) {
       const pinHash = hashSync('0000', 10);
-      database
-        .prepare(
-          'INSERT INTO employees (employeeNo, name, pinHash) VALUES (?, ?, ?)'
-        )
-        .run('0001', 'Admin User', pinHash);
+      await query(
+        `INSERT INTO employees (employeeNo, name, pinHash) VALUES ($1, $2, $3)`,
+        ['0001', 'Admin User', pinHash]
+      );
     }
   } else {
-    database.exec(`
+    await query(`
       CREATE TABLE IF NOT EXISTS attendance (
-        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        id           SERIAL PRIMARY KEY,
         employeeId   INTEGER NOT NULL REFERENCES employees(id),
-        date         TEXT    NOT NULL,
+        date         TEXT NOT NULL,
         checkinTime  TEXT,
         checkoutTime TEXT,
-        workHours    REAL,
+        workHours    DOUBLE PRECISION,
         location     TEXT,
-        createdAt    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        createdAt    TIMESTAMPTZ DEFAULT NOW(),
         UNIQUE(employeeId, date)
-      );
+      )
     `);
   }
 }
 
-function ensureIsApprovedColumn() {
-  const database = getDb();
+async function ensureIsApprovedColumn() {
   try {
     // Check if isApproved column exists
-    const columns = database.prepare('PRAGMA table_info(leave_requests)').all() as Array<{ name: string }>;
-    const hasIsApproved = columns.some(col => col.name === 'isApproved');
+    const columnsResult = await query(`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_name = 'leave_requests'
+    `);
+
+    const columnNames = columnsResult.map((c: any) => c.column_name);
+    const hasIsApproved = columnNames.includes('isapproved');
 
     if (!hasIsApproved) {
-      database.exec('ALTER TABLE leave_requests ADD COLUMN isApproved INTEGER DEFAULT 0');
+      await query(`
+        ALTER TABLE leave_requests ADD COLUMN isApproved SMALLINT DEFAULT 0
+      `);
     }
   } catch {
     // Table might not exist or other error, ignore
   }
 }
 
-function migrateToV3() {
-  const database = getDb();
-
+async function migrateToV3() {
   // Create leave_requests table if it doesn't exist
-  database.exec(`
+  await query(`
     CREATE TABLE IF NOT EXISTS leave_requests (
-      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      id            SERIAL PRIMARY KEY,
       employeeId    INTEGER NOT NULL REFERENCES employees(id),
-      periodStart   TEXT    NOT NULL,
-      dates         TEXT    NOT NULL,
-      isApproved    INTEGER DEFAULT 0,
-      createdAt     DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updatedAt     DATETIME DEFAULT CURRENT_TIMESTAMP,
+      periodStart   TEXT NOT NULL,
+      dates         TEXT NOT NULL,
+      isApproved    SMALLINT DEFAULT 0,
+      createdAt     TIMESTAMPTZ DEFAULT NOW(),
+      updatedAt     TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE(employeeId, periodStart)
-    );
+    )
   `);
 
   // Add isApproved column if it doesn't exist (for existing tables)
   try {
-    database.exec(`
-      ALTER TABLE leave_requests ADD COLUMN isApproved INTEGER DEFAULT 0;
+    await query(`
+      ALTER TABLE leave_requests ADD COLUMN isApproved SMALLINT DEFAULT 0
     `);
   } catch {
     // Column already exists, ignore
   }
 
   // Create admin_notifications table if it doesn't exist
-  database.exec(`
+  await query(`
     CREATE TABLE IF NOT EXISTS admin_notifications (
-      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      id            SERIAL PRIMARY KEY,
       employeeId    INTEGER NOT NULL REFERENCES employees(id),
-      type          TEXT    NOT NULL,
-      message       TEXT    NOT NULL,
-      isRead        INTEGER DEFAULT 0,
-      createdAt     DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
+      type          TEXT NOT NULL,
+      message       TEXT NOT NULL,
+      isRead        SMALLINT DEFAULT 0,
+      createdAt     TIMESTAMPTZ DEFAULT NOW()
+    )
   `);
 }
 
 // 従業員関連の関数
 
-export function getEmployeeByNo(employeeNo: string) {
-  const database = getDb();
-  const stmt = database.prepare(
-    'SELECT * FROM employees WHERE employeeNo = ? AND isActive = 1'
+export async function getEmployeeByNo(employeeNo: string) {
+  const result = await queryOne(
+    `SELECT * FROM employees WHERE employeeNo = $1 AND isActive = 1`,
+    [employeeNo]
   );
-  return stmt.get(employeeNo) as
+  return result as
     | {
         id: number;
         employeeNo: string;
@@ -238,10 +253,12 @@ export function getEmployeeByNo(employeeNo: string) {
     | undefined;
 }
 
-export function getEmployeeById(id: number) {
-  const database = getDb();
-  const stmt = database.prepare('SELECT * FROM employees WHERE id = ?');
-  return stmt.get(id) as
+export async function getEmployeeById(id: number) {
+  const result = await queryOne(
+    `SELECT * FROM employees WHERE id = $1`,
+    [id]
+  );
+  return result as
     | {
         id: number;
         employeeNo: string;
@@ -253,12 +270,11 @@ export function getEmployeeById(id: number) {
     | undefined;
 }
 
-export function getEmployees() {
-  const database = getDb();
-  const stmt = database.prepare(
-    'SELECT id, employeeNo, name, isActive, createdAt FROM employees ORDER BY employeeNo'
+export async function getEmployees() {
+  const result = await query(
+    `SELECT id, employeeNo, name, isActive, createdAt FROM employees ORDER BY employeeNo`
   );
-  return stmt.all() as Array<{
+  return result as Array<{
     id: number;
     employeeNo: string;
     name: string;
@@ -267,66 +283,53 @@ export function getEmployees() {
   }>;
 }
 
-export function createEmployee(employeeNo: string, name: string, pin: string) {
-  const database = getDb();
+export async function createEmployee(employeeNo: string, name: string, pin: string) {
   const pinHash = hashSync(pin, 10);
-  const stmt = database.prepare(
-    'INSERT INTO employees (employeeNo, name, pinHash) VALUES (?, ?, ?)'
+  await query(
+    `INSERT INTO employees (employeeNo, name, pinHash) VALUES ($1, $2, $3)`,
+    [employeeNo, name, pinHash]
   );
-  const result = stmt.run(employeeNo, name, pinHash);
-  return getEmployeeById(result.lastInsertRowid as number);
+  return getEmployeeByNo(employeeNo);
 }
 
-export function updateEmployee(
+export async function updateEmployee(
   id: number,
   data: { name?: string; pin?: string; isActive?: number }
 ) {
-  const database = getDb();
-  const employee = getEmployeeById(id);
+  const employee = await getEmployeeById(id);
   if (!employee) return null;
 
-  const updates: string[] = [];
-  const values: (string | number)[] = [];
-
   if (data.name !== undefined) {
-    updates.push('name = ?');
-    values.push(data.name);
+    await query(`UPDATE employees SET name = $1 WHERE id = $2`, [data.name, id]);
   }
   if (data.pin !== undefined) {
-    updates.push('pinHash = ?');
-    values.push(hashSync(data.pin, 10));
+    const pinHash = hashSync(data.pin, 10);
+    await query(`UPDATE employees SET pinHash = $1 WHERE id = $2`, [pinHash, id]);
   }
   if (data.isActive !== undefined) {
-    updates.push('isActive = ?');
-    values.push(data.isActive);
+    await query(`UPDATE employees SET isActive = $1 WHERE id = $2`, [data.isActive, id]);
   }
-
-  if (updates.length === 0) return employee;
-
-  values.push(id);
-  const stmt = database.prepare(`UPDATE employees SET ${updates.join(', ')} WHERE id = ?`);
-  stmt.run(...values);
 
   return getEmployeeById(id);
 }
 
-export function verifyPin(employeeNo: string, pin: string): boolean {
-  const employee = getEmployeeByNo(employeeNo);
+export async function verifyPin(employeeNo: string, pin: string): Promise<boolean> {
+  const employee = await getEmployeeByNo(employeeNo);
   if (!employee) return false;
   return compareSync(pin, employee.pinHash);
 }
 
 // 勤務記録関連の関数
 
-export function getTodayRecord(employeeId: number) {
-  const database = getDb();
+export async function getTodayRecord(employeeId: number) {
   // Convert to Japan Standard Time (JST = UTC+9)
   const jstDate = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
   const today = jstDate.toISOString().split('T')[0];
-  const stmt = database.prepare(
-    'SELECT * FROM attendance WHERE employeeId = ? AND date = ?'
+  const result = await queryOne(
+    `SELECT * FROM attendance WHERE employeeId = $1 AND date = $2`,
+    [employeeId, today]
   );
-  return stmt.get(employeeId, today) as
+  return result as
     | {
         id: number;
         employeeId: number;
@@ -339,12 +342,12 @@ export function getTodayRecord(employeeId: number) {
     | undefined;
 }
 
-export function getAttendanceRecords(employeeId: number) {
-  const database = getDb();
-  const stmt = database.prepare(
-    'SELECT * FROM attendance WHERE employeeId = ? ORDER BY date DESC LIMIT 30'
+export async function getAttendanceRecords(employeeId: number) {
+  const result = await query(
+    `SELECT * FROM attendance WHERE employeeId = $1 ORDER BY date DESC LIMIT 30`,
+    [employeeId]
   );
-  return stmt.all(employeeId) as Array<{
+  return result as Array<{
     id: number;
     employeeId: number;
     date: string;
@@ -355,12 +358,14 @@ export function getAttendanceRecords(employeeId: number) {
   }>;
 }
 
-export function getAttendanceByMonth(employeeId: number, month: string) {
-  const database = getDb();
-  const stmt = database.prepare(
-    'SELECT * FROM attendance WHERE employeeId = ? AND date LIKE ? ORDER BY date'
+export async function getAttendanceByMonth(employeeId: number, month: string) {
+  const result = await query(
+    `SELECT * FROM attendance
+     WHERE employeeId = $1 AND date LIKE $2
+     ORDER BY date`,
+    [employeeId, `${month}%`]
   );
-  return stmt.all(employeeId, `${month}%`) as Array<{
+  return result as Array<{
     id: number;
     employeeId: number;
     date: string;
@@ -371,25 +376,26 @@ export function getAttendanceByMonth(employeeId: number, month: string) {
   }>;
 }
 
-export function getAllAttendance(month?: string, employeeId?: number) {
-  const database = getDb();
-  let sql =
-    'SELECT a.*, e.employeeNo, e.name FROM attendance a JOIN employees e ON a.employeeId = e.id WHERE 1=1';
-  const params: (string | number)[] = [];
+export async function getAllAttendance(month?: string, employeeId?: number) {
+  let sql = `
+    SELECT a.*, e.employeeNo, e.name FROM attendance a
+    JOIN employees e ON a.employeeId = e.id WHERE 1=1
+  `;
+  const params: any[] = [];
 
   if (month) {
-    sql += ' AND a.date LIKE ?';
+    sql += ` AND a.date LIKE $${params.length + 1}`;
     params.push(`${month}%`);
   }
   if (employeeId) {
-    sql += ' AND a.employeeId = ?';
+    sql += ` AND a.employeeId = $${params.length + 1}`;
     params.push(employeeId);
   }
 
-  sql += ' ORDER BY a.date DESC';
+  sql += ` ORDER BY a.date DESC`;
 
-  const stmt = database.prepare(sql);
-  return stmt.all(...params) as Array<{
+  const result = await query(sql, params);
+  return result as Array<{
     id: number;
     employeeId: number;
     date: string;
@@ -402,33 +408,31 @@ export function getAllAttendance(month?: string, employeeId?: number) {
   }>;
 }
 
-export function recordCheckIn(employeeId: number, location: string) {
-  const database = getDb();
+export async function recordCheckIn(employeeId: number, location: string) {
   // Convert to Japan Standard Time (JST = UTC+9)
   const jstDate = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
   const today = jstDate.toISOString().split('T')[0];
   const now = jstDate.toISOString().split('T')[1].substring(0, 8);
 
-  const existing = getTodayRecord(employeeId);
+  const existing = await getTodayRecord(employeeId);
   if (existing) {
     return existing;
   }
 
-  const stmt = database.prepare(
-    'INSERT INTO attendance (employeeId, date, checkinTime, location) VALUES (?, ?, ?, ?)'
+  await query(
+    `INSERT INTO attendance (employeeId, date, checkinTime, location) VALUES ($1, $2, $3, $4)`,
+    [employeeId, today, now, location]
   );
-  stmt.run(employeeId, today, now, location);
 
   return getTodayRecord(employeeId);
 }
 
-export function recordCheckOut(employeeId: number) {
-  const database = getDb();
+export async function recordCheckOut(employeeId: number) {
   // Convert to Japan Standard Time (JST = UTC+9)
   const jstDate = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
   const now = jstDate.toISOString().split('T')[1].substring(0, 8);
 
-  const record = getTodayRecord(employeeId);
+  const record = await getTodayRecord(employeeId);
   if (!record || !record.checkinTime) {
     throw new Error('出勤記録が見つかりません');
   }
@@ -441,15 +445,15 @@ export function recordCheckOut(employeeId: number) {
   const workMinutes = Math.max(0, outMinutes - inMinutes);
   const workHours = workMinutes / 60;
 
-  const stmt = database.prepare(
-    'UPDATE attendance SET checkoutTime = ?, workHours = ? WHERE id = ?'
+  await query(
+    `UPDATE attendance SET checkoutTime = $1, workHours = $2 WHERE id = $3`,
+    [now, workHours, record.id]
   );
-  stmt.run(now, workHours, record.id);
 
   return getTodayRecord(employeeId);
 }
 
-export function updateAttendanceRecord(
+export async function updateAttendanceRecord(
   id: number,
   data: {
     checkinTime?: string | null;
@@ -457,31 +461,18 @@ export function updateAttendanceRecord(
     location?: string | null;
   }
 ) {
-  const database = getDb();
-  const updates: string[] = [];
-  const values: (string | number | null)[] = [];
-
   if (data.checkinTime !== undefined) {
-    updates.push('checkinTime = ?');
-    values.push(data.checkinTime);
+    await query(`UPDATE attendance SET checkinTime = $1 WHERE id = $2`, [data.checkinTime, id]);
   }
   if (data.checkoutTime !== undefined) {
-    updates.push('checkoutTime = ?');
-    values.push(data.checkoutTime);
+    await query(`UPDATE attendance SET checkoutTime = $1 WHERE id = $2`, [data.checkoutTime, id]);
   }
   if (data.location !== undefined) {
-    updates.push('location = ?');
-    values.push(data.location);
+    await query(`UPDATE attendance SET location = $1 WHERE id = $2`, [data.location, id]);
   }
 
-  if (updates.length === 0) return null;
-
-  values.push(id);
-  const stmt = database.prepare(`UPDATE attendance SET ${updates.join(', ')} WHERE id = ?`);
-  stmt.run(...values);
-
-  const getStmt = database.prepare('SELECT * FROM attendance WHERE id = ?');
-  return getStmt.get(id) as
+  const result = await queryOne(`SELECT * FROM attendance WHERE id = $1`, [id]);
+  return result as
     | {
         id: number;
         employeeId: number;
@@ -496,12 +487,12 @@ export function updateAttendanceRecord(
 
 // 休み希望関連の関数
 
-export function getLeaveRequest(employeeId: number, periodStart: string) {
-  const database = getDb();
-  const stmt = database.prepare(
-    'SELECT * FROM leave_requests WHERE employeeId = ? AND periodStart = ?'
+export async function getLeaveRequest(employeeId: number, periodStart: string) {
+  const result = await queryOne(
+    `SELECT * FROM leave_requests WHERE employeeId = $1 AND periodStart = $2`,
+    [employeeId, periodStart]
   );
-  return stmt.get(employeeId, periodStart) as
+  return result as
     | {
         id: number;
         employeeId: number;
@@ -514,36 +505,36 @@ export function getLeaveRequest(employeeId: number, periodStart: string) {
     | undefined;
 }
 
-export function upsertLeaveRequest(employeeId: number, periodStart: string, dates: string[]) {
-  const database = getDb();
+export async function upsertLeaveRequest(employeeId: number, periodStart: string, dates: string[]) {
   const datesJson = JSON.stringify(dates);
-  const stmt = database.prepare(`
-    INSERT INTO leave_requests (employeeId, periodStart, dates, createdAt, updatedAt)
-    VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-    ON CONFLICT(employeeId, periodStart) DO UPDATE SET
-      dates = excluded.dates,
-      updatedAt = CURRENT_TIMESTAMP
-  `);
-  stmt.run(employeeId, periodStart, datesJson);
-  return getLeaveRequest(employeeId, periodStart)!;
+  await query(
+    `INSERT INTO leave_requests (employeeId, periodStart, dates, createdAt, updatedAt)
+     VALUES ($1, $2, $3, NOW(), NOW())
+     ON CONFLICT (employeeId, periodStart) DO UPDATE SET
+       dates = EXCLUDED.dates,
+       updatedAt = NOW()`,
+    [employeeId, periodStart, datesJson]
+  );
+  return (await getLeaveRequest(employeeId, periodStart))!;
 }
 
-export function getAllLeaveRequestsForMonth(month: string) {
-  const database = getDb();
+export async function getAllLeaveRequestsForMonth(month: string) {
   const [year, mon] = month.split('-').map(Number);
   const prevMonthDate = new Date(year, mon - 2, 1);
   const prevYear = prevMonthDate.getFullYear();
   const prevMonth = prevMonthDate.getMonth() + 1;
   const prevMonthStart = `${prevYear}-${String(prevMonth).padStart(2, '0')}-15`;
+  const thisMonthStart = `${month}-15`;
 
-  const stmt = database.prepare(`
-    SELECT lr.*, e.employeeNo, e.name
-    FROM leave_requests lr
-    JOIN employees e ON lr.employeeId = e.id
-    WHERE lr.periodStart = ? OR lr.periodStart = ?
-    ORDER BY e.employeeNo, lr.periodStart
-  `);
-  return stmt.all(prevMonthStart, `${month}-15`) as Array<{
+  const result = await query(
+    `SELECT lr.*, e.employeeNo, e.name
+     FROM leave_requests lr
+     JOIN employees e ON lr.employeeId = e.id
+     WHERE lr.periodStart = $1 OR lr.periodStart = $2
+     ORDER BY e.employeeNo, lr.periodStart`,
+    [prevMonthStart, thisMonthStart]
+  );
+  return result as Array<{
     id: number;
     employeeId: number;
     periodStart: string;
@@ -556,27 +547,26 @@ export function getAllLeaveRequestsForMonth(month: string) {
   }>;
 }
 
-export function getAttendanceForShift(month: string) {
-  const database = getDb();
-  const stmt = database.prepare(
-    'SELECT employeeId, date, checkinTime FROM attendance WHERE date LIKE ?'
+export async function getAttendanceForShift(month: string) {
+  const result = await query(
+    `SELECT employeeId, date, checkinTime FROM attendance WHERE date LIKE $1`,
+    [`${month}%`]
   );
-  return stmt.all(`${month}%`) as Array<{
+  return result as Array<{
     employeeId: number;
     date: string;
     checkinTime: string | null;
   }>;
 }
 
-export function approveLeaveRequest(leaveRequestId: number) {
-  const database = getDb();
-  const stmt = database.prepare(
-    'UPDATE leave_requests SET isApproved = 1, updatedAt = CURRENT_TIMESTAMP WHERE id = ?'
+export async function approveLeaveRequest(leaveRequestId: number) {
+  await query(
+    `UPDATE leave_requests SET isApproved = 1, updatedAt = NOW() WHERE id = $1`,
+    [leaveRequestId]
   );
-  stmt.run(leaveRequestId);
 
-  const getStmt = database.prepare('SELECT * FROM leave_requests WHERE id = ?');
-  return getStmt.get(leaveRequestId) as
+  const result = await queryOne(`SELECT * FROM leave_requests WHERE id = $1`, [leaveRequestId]);
+  return result as
     | {
         id: number;
         employeeId: number;
@@ -591,24 +581,22 @@ export function approveLeaveRequest(leaveRequestId: number) {
 
 // 通知関連の関数
 
-export function createNotification(employeeId: number, type: string, message: string) {
-  const database = getDb();
-  const stmt = database.prepare(
-    'INSERT INTO admin_notifications (employeeId, type, message) VALUES (?, ?, ?)'
+export async function createNotification(employeeId: number, type: string, message: string) {
+  await query(
+    `INSERT INTO admin_notifications (employeeId, type, message) VALUES ($1, $2, $3)`,
+    [employeeId, type, message]
   );
-  stmt.run(employeeId, type, message);
 }
 
-export function getNotifications() {
-  const database = getDb();
-  const stmt = database.prepare(`
+export async function getNotifications() {
+  const result = await query(`
     SELECT n.*, e.employeeNo, e.name
     FROM admin_notifications n
     JOIN employees e ON n.employeeId = e.id
     ORDER BY n.createdAt DESC
     LIMIT 50
   `);
-  return stmt.all() as Array<{
+  return result as Array<{
     id: number;
     employeeId: number;
     type: string;
@@ -620,15 +608,13 @@ export function getNotifications() {
   }>;
 }
 
-export function getUnreadNotificationCount(): number {
-  const database = getDb();
-  const stmt = database.prepare('SELECT COUNT(*) as count FROM admin_notifications WHERE isRead = 0');
-  const result = stmt.get() as { count: number };
-  return result.count;
+export async function getUnreadNotificationCount(): Promise<number> {
+  const result = await queryOne(
+    `SELECT COUNT(*) as count FROM admin_notifications WHERE isRead = 0`
+  );
+  return result.count as number;
 }
 
-export function markAllNotificationsRead() {
-  const database = getDb();
-  const stmt = database.prepare('UPDATE admin_notifications SET isRead = 1 WHERE isRead = 0');
-  stmt.run();
+export async function markAllNotificationsRead() {
+  await query(`UPDATE admin_notifications SET isRead = 1 WHERE isRead = 0`);
 }

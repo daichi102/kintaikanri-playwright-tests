@@ -9,8 +9,8 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
-    const notifications = getNotifications();
-    const count = getUnreadNotificationCount();
+    const notifications = await getNotifications();
+    const count = await getUnreadNotificationCount();
 
     return NextResponse.json({
       count,
@@ -29,7 +29,7 @@ export async function PUT() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
-    markAllNotificationsRead();
+    await markAllNotificationsRead();
 
     return NextResponse.json({ success: true });
   } catch (error) {

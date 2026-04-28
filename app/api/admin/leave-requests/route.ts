@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'month is required' }, { status: 400 });
     }
 
-    const records = getAllLeaveRequestsForMonth(month);
+    const records = await getAllLeaveRequestsForMonth(month);
     return NextResponse.json(
       records.map((r) => ({
         ...r,

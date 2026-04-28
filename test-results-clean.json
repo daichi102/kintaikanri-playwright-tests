@@ -1,0 +1,12 @@
+[
+  {
+    "name": "ログインページ読み込み",
+    "passed": true,
+    "details": "勤怠管理システム"
+  },
+  {
+    "name": "管理者ログインボタン存在",
+    "passed": true,
+    "details": ""
+  }
+]

@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const record = recordCheckIn(payload.employeeId, location);
+    const record = await recordCheckIn(payload.employeeId, location);
     return NextResponse.json(record, { status: 201 });
   } catch (error) {
     console.error('Check-in failed:', error);

@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const verified = await jwtVerify(token, secret);
     const payload = verified.payload as { employeeId: number };
 
-    const record = recordCheckOut(payload.employeeId);
+    const record = await recordCheckOut(payload.employeeId);
     return NextResponse.json(record, { status: 200 });
   } catch (error) {
     console.error('Check-out failed:', error);

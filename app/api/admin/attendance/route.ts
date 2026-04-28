@@ -7,7 +7,7 @@ export async function GET(request: NextRequest) {
     const month = searchParams.get('month');
     const employeeId = searchParams.get('employeeId');
 
-    const records = getAllAttendance(
+    const records = await getAllAttendance(
       month || undefined,
       employeeId ? parseInt(employeeId, 10) : undefined
     );

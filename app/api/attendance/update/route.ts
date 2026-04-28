@@ -47,7 +47,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Update the attendance record
-    const result = updateAttendanceRecord(id, {
+    const result = await updateAttendanceRecord(id, {
       checkinTime: normalizedCheckin,
       checkoutTime: normalizedCheckout,
       location: location || null,

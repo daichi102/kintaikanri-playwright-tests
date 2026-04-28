@@ -39,19 +39,19 @@ export async function GET(request: NextRequest) {
     }
 
     // 1. Get all active employees
-    const employees = getEmployees().filter((e) => e.isActive === 1);
+    const employees = await getEmployees().filter((e) => e.isActive === 1);
 
     // 2. Build dates array for the month
     const dates = getMonthDates(month);
 
     // 3. Get attendance records for the month
-    const attendanceRecords = getAttendanceForShift(month);
+    const attendanceRecords = await getAttendanceForShift(month);
     const attendanceSet = new Set(
       attendanceRecords.map((r) => `${r.employeeId}_${r.date}`)
     );
 
     // 4. Get leave requests for the month
-    const leaveRequests = getAllLeaveRequestsForMonth(month);
+    const leaveRequests = await getAllLeaveRequestsForMonth(month);
     const leaveMap = new Map<number, Set<string>>();
     leaveRequests.forEach((req) => {
       const parsedDates = JSON.parse(req.dates) as string[];
@@ -126,7 +126,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Get or create leave request
-    const existing = getLeaveRequest(employeeId, periodStart);
+    const existing = await getLeaveRequest(employeeId, periodStart);
     const currentDates = existing ? (JSON.parse(existing.dates) as string[]) : [];
 
     let newDates: string[];
@@ -138,7 +138,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     }
 
-    upsertLeaveRequest(employeeId, periodStart, newDates);
+    await upsertLeaveRequest(employeeId, periodStart, newDates);
 
     return NextResponse.json({ success: true });
   } catch (error) {

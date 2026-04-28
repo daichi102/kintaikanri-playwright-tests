@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const employee = getEmployeeById(id);
+    const employee = await getEmployeeById(id);
     if (!employee) {
       return NextResponse.json(
         { error: '従業員が見つかりません' },
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const records = getAttendanceByMonth(id, month);
+    const records = await getAttendanceByMonth(id, month);
     const csv = generateCSV(records, employee.employeeNo, employee.name);
     const headers = getCSVHeaders();
 

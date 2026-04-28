@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = approveLeaveRequest(leaveRequestId);
+    const result = await approveLeaveRequest(leaveRequestId);
 
     if (!result) {
       return NextResponse.json(
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create notification for the employee
-    createNotification(
+    await createNotification(
       result.employeeId,
       'leave_approved',
       '管理者が休み希望を承認しました'

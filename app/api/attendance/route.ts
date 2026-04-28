@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const verified = await jwtVerify(token, secret);
     const payload = verified.payload as { employeeId: number };
 
-    const records = getAttendanceRecords(payload.employeeId);
+    const records = await getAttendanceRecords(payload.employeeId);
     return NextResponse.json(records);
   } catch (error) {
     console.error('Failed to fetch records:', error);
