@@ -13,10 +13,7 @@
     },
     "github": {
       "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/",
-      "env": {
-        "GITHUB_TOKEN": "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"
-      }
+      "url": "https://api.githubcopilot.com/mcp/"
     },
     "markitdown": {
       "command": "npx",
