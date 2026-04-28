@@ -1,0 +1,70 @@
+.main {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 40px 20px;
+}
+
+.main h1 {
+  font-size: 32px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.main h2 {
+  font-size: 20px;
+  margin: 30px 0 15px 0;
+}
+
+.timeDisplay {
+  text-align: center;
+  font-size: 18px;
+  margin: 20px 0;
+  padding: 15px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.controls {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  margin: 30px 0;
+}
+
+.controls button {
+  padding: 15px 40px;
+  font-size: 18px;
+  font-weight: bold;
+  min-width: 150px;
+}
+
+.checkinBtn {
+  background-color: #27ae60;
+}
+
+.checkinBtn:hover:not(:disabled) {
+  background-color: #1e8449;
+}
+
+.checkoutBtn {
+  background-color: #e74c3c;
+}
+
+.checkoutBtn:hover:not(:disabled) {
+  background-color: #c0392b;
+}
+
+.status {
+  text-align: center;
+  font-size: 18px;
+  margin: 20px 0;
+  padding: 15px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.status p {
+  margin: 0;
+}
