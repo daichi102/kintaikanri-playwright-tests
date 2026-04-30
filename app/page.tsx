@@ -506,7 +506,18 @@ export default function Home() {
                           {calculateWorkHours(record.checkinTime, record.checkoutTime)}h
                         </td>
                         <td className="py-3 px-2 text-gray-700 text-xs">{record.location || '-'}</td>
-                        <td className="py-3 px-2">
+                        <td className="py-3 px-2 space-x-2">
+                          <button
+                            onClick={() => {
+                              // Set date for punch-in
+                              setSelectedAttendanceDate(record.date);
+                              // Scroll to punch-in section
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="text-green-600 hover:text-green-800 text-xs font-semibold"
+                          >
+                            打刻
+                          </button>
                           <button
                             onClick={() => openEditDialog(record)}
                             className="text-blue-600 hover:text-blue-800 text-xs font-semibold"
@@ -529,12 +540,23 @@ export default function Home() {
                   >
                     <div className="flex justify-between items-start mb-3">
                       <div className="text-lg font-bold text-gray-900">{record.date}</div>
-                      <button
-                        onClick={() => openEditDialog(record)}
-                        className="text-blue-600 hover:text-blue-800 text-sm font-semibold px-2 py-1 bg-blue-50 rounded"
-                      >
-                        編集
-                      </button>
+                      <div className="space-x-2 flex">
+                        <button
+                          onClick={() => {
+                            setSelectedAttendanceDate(record.date);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="text-green-600 hover:text-green-800 text-sm font-semibold px-2 py-1 bg-green-50 rounded"
+                        >
+                          打刻
+                        </button>
+                        <button
+                          onClick={() => openEditDialog(record)}
+                          className="text-blue-600 hover:text-blue-800 text-sm font-semibold px-2 py-1 bg-blue-50 rounded"
+                        >
+                          編集
+                        </button>
+                      </div>
                     </div>
 
                     <div className="space-y-2">
