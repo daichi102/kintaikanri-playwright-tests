@@ -40,6 +40,34 @@ function getPeriodDates(periodStart: string): string[] {
   return dates;
 }
 
+// 2026年の日本の祝日
+const JAPANESE_HOLIDAYS_2026 = {
+  '2026-01-01': '元日',
+  '2026-01-12': '成人の日',
+  '2026-02-11': '建国記念の日',
+  '2026-03-21': '春分の日',
+  '2026-04-29': '昭和の日',
+  '2026-05-03': '憲法記念日',
+  '2026-05-04': 'みどりの日',
+  '2026-05-05': 'こどもの日',
+  '2026-07-20': '海の日',
+  '2026-08-10': '山の日',
+  '2026-09-21': '敬老の日',
+  '2026-09-22': '秋分の日',
+  '2026-10-12': 'スポーツの日',
+  '2026-11-03': '文化の日',
+  '2026-11-23': '勤労感謝の日',
+};
+
+function isHoliday(dateStr: string): boolean {
+  return dateStr in JAPANESE_HOLIDAYS_2026;
+}
+
+function getDayOfWeek(dateStr: string): number {
+  const date = new Date(dateStr + 'T00:00:00Z');
+  return date.getUTCDay();
+}
+
 export default function Home() {
   const router = useRouter();
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
@@ -648,6 +676,9 @@ export default function Home() {
 
                 const isSelected = selectedDates.has(date);
                 const dayNum = parseInt(date.split('-')[2], 10);
+                const dayOfWeek = getDayOfWeek(date);
+                const holiday = isHoliday(date);
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6 || holiday;
                 const isInPeriod =
                   (date >= periodStart && date <= calculatePeriodEnd(periodStart)) ||
                   (date >= periodStart);
@@ -657,10 +688,14 @@ export default function Home() {
                     key={date}
                     onClick={() => handleDateToggle(date)}
                     className={`
-                      py-2 rounded text-sm font-medium transition
+                      py-2 rounded text-sm font-medium transition relative
                       ${
                         isSelected
                           ? 'bg-yellow-400 text-yellow-900 font-bold'
+                          : isWeekend
+                          ? isInPeriod
+                            ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                            : 'bg-red-50 text-red-400'
                           : isInPeriod
                           ? 'bg-blue-50 text-gray-700 hover:bg-gray-200'
                           : 'bg-gray-50 text-gray-400'
@@ -668,6 +703,11 @@ export default function Home() {
                     `}
                   >
                     {dayNum}
+                    {holiday && (
+                      <div className="absolute top-0 right-1 text-xs text-red-600 font-bold">
+                        祝
+                      </div>
+                    )}
                   </button>
                 );
               });
