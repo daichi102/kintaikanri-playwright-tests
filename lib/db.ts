@@ -535,17 +535,17 @@ export async function getLeaveRequest(employeeId: number, periodStart: string) {
     `SELECT * FROM leave_requests WHERE employeeId = $1 AND periodStart = $2`,
     [employeeId, periodStart]
   );
-  return result as
-    | {
-        id: number;
-        employeeId: number;
-        periodStart: string;
-        dates: string;
-        isApproved: number;
-        createdAt: string;
-        updatedAt: string;
-      }
-    | undefined;
+  if (!result) return undefined;
+
+  return {
+    id: result.id,
+    employeeId: result.employeeid || result.employeeId,
+    periodStart: result.periodstart || result.periodStart,
+    dates: result.dates,
+    isApproved: result.isapproved || result.isApproved,
+    createdAt: result.createdat || result.createdAt,
+    updatedAt: result.updatedat || result.updatedAt,
+  };
 }
 
 export async function upsertLeaveRequest(employeeId: number, periodStart: string, dates: string[]) {
@@ -577,7 +577,18 @@ export async function getAllLeaveRequestsForMonth(month: string) {
      ORDER BY e.employeeNo, lr.periodStart`,
     [prevMonthStart, thisMonthStart]
   );
-  return result as Array<{
+
+  return result.map((r: any) => ({
+    id: r.id,
+    employeeId: r.employeeid || r.employeeId,
+    periodStart: r.periodstart || r.periodStart,
+    dates: r.dates,
+    isApproved: r.isapproved || r.isApproved,
+    createdAt: r.createdat || r.createdAt,
+    updatedAt: r.updatedat || r.updatedAt,
+    employeeNo: r.employeeno || r.employeeNo,
+    name: r.name,
+  })) as Array<{
     id: number;
     employeeId: number;
     periodStart: string;
@@ -609,17 +620,17 @@ export async function approveLeaveRequest(leaveRequestId: number) {
   );
 
   const result = await queryOne(`SELECT * FROM leave_requests WHERE id = $1`, [leaveRequestId]);
-  return result as
-    | {
-        id: number;
-        employeeId: number;
-        periodStart: string;
-        dates: string;
-        isApproved: number;
-        createdAt: string;
-        updatedAt: string;
-      }
-    | undefined;
+  if (!result) return undefined;
+
+  return {
+    id: result.id,
+    employeeId: result.employeeid || result.employeeId,
+    periodStart: result.periodstart || result.periodStart,
+    dates: result.dates,
+    isApproved: result.isapproved || result.isApproved,
+    createdAt: result.createdat || result.createdAt,
+    updatedAt: result.updatedat || result.updatedAt,
+  };
 }
 
 // 通知関連の関数
