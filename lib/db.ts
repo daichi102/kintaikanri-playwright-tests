@@ -424,18 +424,22 @@ export async function getAllAttendance(month?: string, employeeId?: number) {
   }>;
 }
 
-export async function recordCheckIn(employeeId: number, location: string) {
+export async function recordCheckIn(employeeId: number, location: string, date?: string) {
   // Convert to Japan Standard Time (JST = UTC+9)
   const jstDate = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
-  const today = jstDate.toISOString().split('T')[0];
+  const targetDate = date || jstDate.toISOString().split('T')[0];
   const now = jstDate.toISOString().split('T')[1].substring(0, 8);
 
-  const existing = await getTodayRecord(employeeId);
-  if (existing && existing.checkinTime) {
-    return existing;
+  const existing = await queryOne(
+    `SELECT * FROM attendance WHERE employeeId = $1 AND date = $2`,
+    [employeeId, targetDate]
+  );
+
+  if (existing && existing.checkintime) {
+    return normalizeAttendanceRecord(existing);
   }
 
-  if (existing && !existing.checkinTime) {
+  if (existing && !existing.checkintime) {
     // Update existing record with check-in time and location
     await query(
       `UPDATE attendance SET checkinTime = $1, location = $2 WHERE id = $3`,
@@ -445,19 +449,29 @@ export async function recordCheckIn(employeeId: number, location: string) {
     // Create new record
     await query(
       `INSERT INTO attendance (employeeId, date, checkinTime, location) VALUES ($1, $2, $3, $4)`,
-      [employeeId, today, now, location]
+      [employeeId, targetDate, now, location]
     );
   }
 
-  return getTodayRecord(employeeId);
+  const result = await queryOne(
+    `SELECT * FROM attendance WHERE employeeId = $1 AND date = $2`,
+    [employeeId, targetDate]
+  );
+  return result ? normalizeAttendanceRecord(result) : undefined;
 }
 
-export async function recordCheckOut(employeeId: number) {
+export async function recordCheckOut(employeeId: number, date?: string) {
   // Convert to Japan Standard Time (JST = UTC+9)
   const jstDate = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
+  const targetDate = date || jstDate.toISOString().split('T')[0];
   const now = jstDate.toISOString().split('T')[1].substring(0, 8);
 
-  const record = await getTodayRecord(employeeId);
+  const recordResult = await queryOne(
+    `SELECT * FROM attendance WHERE employeeId = $1 AND date = $2`,
+    [employeeId, targetDate]
+  );
+
+  const record = recordResult ? normalizeAttendanceRecord(recordResult) : undefined;
   if (!record || !record.checkinTime) {
     throw new Error('出勤記録が見つかりません');
   }
@@ -475,7 +489,11 @@ export async function recordCheckOut(employeeId: number) {
     [now, workHours, record.id]
   );
 
-  return getTodayRecord(employeeId);
+  const result = await queryOne(
+    `SELECT * FROM attendance WHERE employeeId = $1 AND date = $2`,
+    [employeeId, targetDate]
+  );
+  return result ? normalizeAttendanceRecord(result) : undefined;
 }
 
 export async function updateAttendanceRecord(

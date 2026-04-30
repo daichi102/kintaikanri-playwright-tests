@@ -90,6 +90,7 @@ export default function Home() {
   const [editCheckin, setEditCheckin] = useState('');
   const [editCheckout, setEditCheckout] = useState('');
   const [editLocation, setEditLocation] = useState('');
+  const [selectedAttendanceDate, setSelectedAttendanceDate] = useState<string>('');
 
   useEffect(() => {
     // ハイドレーション後に時刻を設定（初回のみ）
@@ -175,10 +176,15 @@ export default function Home() {
     setLoading(true);
     setError('');
     try {
+      const payload: any = { location: selectedLocation };
+      if (selectedAttendanceDate) {
+        payload.date = selectedAttendanceDate;
+      }
+
       const res = await fetch('/api/attendance/checkin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ location: selectedLocation }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -188,6 +194,7 @@ export default function Home() {
       }
 
       setCheckedIn(true);
+      setSelectedAttendanceDate('');
       await fetchRecords();
     } catch (error) {
       setError('ネットワークエラーが発生しました');
@@ -201,7 +208,16 @@ export default function Home() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/attendance/checkout', { method: 'POST' });
+      const payload: any = {};
+      if (selectedAttendanceDate) {
+        payload.date = selectedAttendanceDate;
+      }
+
+      const res = await fetch('/api/attendance/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
 
       if (!res.ok) {
         const data = await res.json();
@@ -211,6 +227,7 @@ export default function Home() {
 
       setCheckedIn(false);
       setSelectedLocation('');
+      setSelectedAttendanceDate('');
       await fetchRecords();
     } catch (error) {
       setError('ネットワークエラーが発生しました');
@@ -407,6 +424,27 @@ export default function Home() {
             {error}
           </div>
         )}
+
+        {/* 日付選択（過去の打刻用） */}
+        <div className="bg-white rounded-lg shadow p-6 mb-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">過去の勤怠を記録</h2>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                記録する日付（オプション）
+              </label>
+              <input
+                type="date"
+                value={selectedAttendanceDate}
+                onChange={(e) => setSelectedAttendanceDate(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                空白の場合は本日の日付になります
+              </p>
+            </div>
+          </div>
+        </div>
 
         {/* 打刻ボタン */}
         <div className="bg-white rounded-lg shadow p-6 mb-6">

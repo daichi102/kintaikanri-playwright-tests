@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const verified = await jwtVerify(token, secret);
     const payload = verified.payload as { employeeId: number };
 
-    const { location } = await request.json();
+    const { location, date } = await request.json();
 
     if (!location) {
       return NextResponse.json(
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const record = await recordCheckIn(payload.employeeId, location);
+    const record = await recordCheckIn(payload.employeeId, location, date);
     return NextResponse.json(record, { status: 201 });
   } catch (error) {
     console.error('Check-in failed:', error);
