@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 
 test('Check-in API returns correct time', async ({ request }) => {
-  const baseURL = 'http://localhost:3000';
+  ;
 
   // First, login to get session
-  const loginRes = await request.post(`${baseURL}/api/auth/login`, {
+  const loginRes = await request.post(`/api/auth/login`, {
     data: {
       employeeNo: '0001',
       pin: '0000',
@@ -21,7 +21,7 @@ test('Check-in API returns correct time', async ({ request }) => {
 
   // Now make a check-in request
   console.log('\n📤 Making check-in request...');
-  const checkInRes = await request.post(`${baseURL}/api/attendance/checkin`, {
+  const checkInRes = await request.post(`/api/attendance/checkin`, {
     data: {
       location: 'テスト',
     },

@@ -11,6 +11,12 @@ interface Employee {
   isActive: number;
 }
 
+interface ConfirmDialog {
+  isOpen: boolean;
+  employeeId: number | null;
+  employeeName: string;
+}
+
 export default function EmployeesPage() {
   const router = useRouter();
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -18,6 +24,12 @@ export default function EmployeesPage() {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialog>({
+    isOpen: false,
+    employeeId: null,
+    employeeName: '',
+  });
   const [formData, setFormData] = useState({
     employeeNo: '',
     name: '',
@@ -105,6 +117,52 @@ export default function EmployeesPage() {
       setError('ネットワークエラーが発生しました');
       console.error(error);
     }
+  };
+
+  const handleDeleteClick = (employeeId: number, employeeName: string) => {
+    setConfirmDialog({
+      isOpen: true,
+      employeeId,
+      employeeName,
+    });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDialog.employeeId) return;
+
+    setDeleting(true);
+    setError('');
+
+    try {
+      const res = await fetch(`/api/admin/employees/${confirmDialog.employeeId}`, {
+        method: 'DELETE',
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.error || '削除に失敗しました');
+      } else {
+        await fetchEmployees();
+      }
+    } catch (error) {
+      setError('ネットワークエラーが発生しました');
+      console.error(error);
+    } finally {
+      setDeleting(false);
+      setConfirmDialog({
+        isOpen: false,
+        employeeId: null,
+        employeeName: '',
+      });
+    }
+  };
+
+  const handleCancelDelete = () => {
+    setConfirmDialog({
+      isOpen: false,
+      employeeId: null,
+      employeeName: '',
+    });
   };
 
   const handleLogout = async () => {
@@ -232,6 +290,7 @@ export default function EmployeesPage() {
                     <th className="text-left py-2 px-2 font-semibold text-gray-700">従業員番号</th>
                     <th className="text-left py-2 px-2 font-semibold text-gray-700">名前</th>
                     <th className="text-left py-2 px-2 font-semibold text-gray-700">ステータス</th>
+                    <th className="text-center py-2 px-2 font-semibold text-gray-700">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -250,6 +309,14 @@ export default function EmployeesPage() {
                           {emp.isActive ? '有効' : '無効'}
                         </span>
                       </td>
+                      <td className="py-3 px-2 text-center">
+                        <button
+                          onClick={() => handleDeleteClick(emp.id, emp.name)}
+                          className="bg-red-600 text-white px-3 py-1 rounded text-xs hover:bg-red-700 transition"
+                        >
+                          削除
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -258,6 +325,34 @@ export default function EmployeesPage() {
           )}
         </div>
       </main>
+
+      {/* 削除確認ダイアログ */}
+      {confirmDialog.isOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-sm">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">従業員を削除しますか？</h2>
+            <p className="text-gray-700 mb-6">
+              従業員「<span className="font-semibold">{confirmDialog.employeeName}</span>」を削除します。この操作は取り消せません。
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={handleCancelDelete}
+                disabled={deleting}
+                className="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 transition disabled:opacity-50"
+              >
+                キャンセル
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition disabled:opacity-50"
+              >
+                {deleting ? '削除中...' : '削除'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

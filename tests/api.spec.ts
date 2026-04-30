@@ -2,11 +2,11 @@ import { test, expect } from '@playwright/test';
 
 // API endpoint verification tests
 test.describe('API Endpoints', () => {
-  const baseURL = 'http://localhost:3000';
+  ;
 
   test('Leave request endpoints exist and are accessible', async ({ request }) => {
     // Verify the leave-request endpoint exists
-    const getResponse = await request.get(`${baseURL}/api/leave-request?periodStart=2024-04-15`, {
+    const getResponse = await request.get(`/api/leave-request?periodStart=2024-04-15`, {
       headers: { Cookie: 'session=invalid' },
     });
 
@@ -16,7 +16,7 @@ test.describe('API Endpoints', () => {
 
   test('Shift table endpoints exist', async ({ request }) => {
     // Verify shift table endpoint exists
-    const response = await request.get(`${baseURL}/api/admin/shift-table?month=2024-04`, {
+    const response = await request.get(`/api/admin/shift-table?month=2024-04`, {
       headers: { Cookie: 'session=invalid' },
     });
 
@@ -26,7 +26,7 @@ test.describe('API Endpoints', () => {
 
   test('Notifications endpoints exist', async ({ request }) => {
     // Verify notifications endpoint exists
-    const response = await request.get(`${baseURL}/api/admin/notifications`, {
+    const response = await request.get(`/api/admin/notifications`, {
       headers: { Cookie: 'session=invalid' },
     });
 
@@ -36,7 +36,7 @@ test.describe('API Endpoints', () => {
 
   test('Login pages load', async ({ page }) => {
     // Test employee login page
-    await page.goto(`${baseURL}/login`);
+    await page.goto(`/login`);
     const employeeInput = await page.locator('#employeeNo');
     expect(await employeeInput.isVisible()).toBeTruthy();
 
@@ -46,7 +46,7 @@ test.describe('API Endpoints', () => {
 
   test('Admin page requires authentication', async ({ page }) => {
     // Try to access admin page without login
-    await page.goto(`${baseURL}/admin`, { waitUntil: 'networkidle' });
+    await page.goto(`/admin`, { waitUntil: 'networkidle' });
 
     // Should be redirected to login
     expect(page.url()).toContain('/login');
@@ -54,7 +54,7 @@ test.describe('API Endpoints', () => {
 
   test('Shift page requires authentication', async ({ page }) => {
     // Try to access shift page without login
-    await page.goto(`${baseURL}/admin/shift`, { waitUntil: 'networkidle' });
+    await page.goto(`/admin/shift`, { waitUntil: 'networkidle' });
 
     // Should be redirected to login
     expect(page.url()).toContain('/login');
@@ -62,10 +62,10 @@ test.describe('API Endpoints', () => {
 });
 
 test.describe('UI Components', () => {
-  const baseURL = 'http://localhost:3000';
+  ;
 
   test('Login page has admin login toggle', async ({ page }) => {
-    await page.goto(`${baseURL}/login`);
+    await page.goto(`/login`);
 
     const adminToggle = await page.locator('button:has-text("管理者ログイン")');
     expect(await adminToggle.isVisible()).toBeTruthy();

@@ -1,0 +1,194 @@
+
+> template-project@1.0.0 test
+> playwright test
+
+
+Running 14 tests using 1 worker
+
+[1A[2K[1/14] [chromium] › tests\api.spec.ts:7:3 › API Endpoints › Leave request endpoints exist and are accessible
+[1A[2K[2/14] [chromium] › tests\api.spec.ts:17:3 › API Endpoints › Shift table endpoints exist
+[1A[2K[3/14] [chromium] › tests\api.spec.ts:27:3 › API Endpoints › Notifications endpoints exist
+[1A[2K[4/14] [chromium] › tests\api.spec.ts:37:3 › API Endpoints › Login pages load
+[1A[2K[5/14] [chromium] › tests\api.spec.ts:47:3 › API Endpoints › Admin page requires authentication
+[1A[2K[6/14] [chromium] › tests\api.spec.ts:55:3 › API Endpoints › Shift page requires authentication
+[1A[2K[7/14] [chromium] › tests\api.spec.ts:67:3 › UI Components › Login page has admin login toggle
+[1A[2K[8/14] [chromium] › tests\checkin-time-direct.spec.ts:3:1 › Check-in API returns correct time
+[1A[2K[chromium] › tests\checkin-time-direct.spec.ts:3:1 › Check-in API returns correct time
+✅ Login successful: undefined
+
+[1A[2KCookies: "session=eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiZW1wbG95ZWUiLCJpYXQiOjE3NzczNjAyMTAsImV4cCI6MTc3NzQwMzQxMH0.KAh5ndDcyKPXfKKL_ip_evpmgHPnZ2yA_2Kf68wd2pM; Path=/; Expires=Tue, 28 Apr 2026 19:10:10 GMT; Max-Age=43200; Secure; HttpOnly; SameSite=lax"
+
+[1A[2K
+📤 Making check-in request...
+
+[1A[2K❌ Check-in failed with status 500
+
+[1A[2K{"error":"Check-in failed"}
+
+[1A[2K[9/14] [chromium] › tests\checkin-time.spec.ts:3:1 › Check-in time is recorded correctly in JST
+[1A[2K[chromium] › tests\checkin-time.spec.ts:3:1 › Check-in time is recorded correctly in JST
+
+📍 Current JST time from browser: 16:10
+
+[1A[2K⏰ Expected check-in time: 16:10
+
+[1A[2K✅ Logged in successfully
+
+[1A[2K📺 Displayed time on page: 16:10:15
+
+[1A[2K✅ Location selected
+
+[1A[2K✅ Check-in button clicked
+
+[1A[2K
+📋 Attendance records:
+
+[1A[2K⚠️ Today's record not found in table
+
+[1A[2KLooking for date: 2026-04-28
+
+[1A[2K  1) [chromium] › tests\checkin-time.spec.ts:3:1 › Check-in time is recorded correctly in JST ──────
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeTruthy[2m()[22m
+
+    Received: [31mfalse[39m
+
+      120 |     console.log(`⚠️ Today's record not found in table`);
+      121 |     console.log(`Looking for date: ${todayDate}`);
+    > 122 |     expect(false).toBeTruthy();
+          |                   ^
+      123 |   }
+      124 | });
+      125 |
+        at C:\ithe_app\kintaikanri-app\template-project\tests\checkin-time.spec.ts:122:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\checkin-time-Check-in-time-is-recorded-correctly-in-JST-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\checkin-time-Check-in-time-is-recorded-correctly-in-JST-chromium\error-context.md
+
+
+[1A[2K[10/14] [chromium] › tests\comprehensive.spec.ts:7:3 › Comprehensive Integration Test - Attendance System › Full workflow: Employee leave request → Admin shift management → Notifications
+[1A[2K  2) [chromium] › tests\comprehensive.spec.ts:7:3 › Comprehensive Integration Test - Attendance System › Full workflow: Employee leave request → Admin shift management → Notifications 
+
+    TimeoutError: page.waitForSelector: Timeout 10000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('table') to be visible[22m
+
+
+      35 |
+      36 |     // Wait for attendance records to load (indicating we're on the home page)
+    > 37 |     await employeePage.waitForSelector('table', { timeout: 10000 });
+         |                        ^
+      38 |
+      39 |     // Verify current time is displayed in Japanese HH:MM format
+      40 |     const timeDisplay = await employeePage.locator('.font-mono').first().textContent();
+        at C:\ithe_app\kintaikanri-app\template-project\tests\comprehensive.spec.ts:37:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\comprehensive-Comprehensiv-f2144--management-→-Notifications-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\comprehensive-Comprehensiv-f2144--management-→-Notifications-chromium\error-context.md
+
+
+[1A[2K[11/14] [chromium] › tests\leave-approval-api-debug.spec.ts:3:1 › Debug: Check approval API response
+[1A[2K  3) [chromium] › tests\leave-approval-api-debug.spec.ts:3:1 › Debug: Check approval API response ──
+
+    [31mTest timeout of 120000ms exceeded.[39m
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('button').filter({ hasText: '休み希望一覧' })[22m
+
+
+      41 |
+      42 |   // Click on requests tab
+    > 43 |   await page.locator('button').filter({ hasText: '休み希望一覧' }).click();
+         |                                                              ^
+      44 |   await page.waitForTimeout(500);
+      45 |
+      46 |   // Find and click approve button
+        at C:\ithe_app\kintaikanri-app\template-project\tests\leave-approval-api-debug.spec.ts:43:62
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\leave-approval-api-debug-Debug-Check-approval-API-response-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\leave-approval-api-debug-Debug-Check-approval-API-response-chromium\error-context.md
+
+
+[1A[2K[12/14] [chromium] › tests\leave-approval-debug.spec.ts:3:1 › Debug: Check admin shift page elements
+[1A[2K[chromium] › tests\leave-approval-debug.spec.ts:3:1 › Debug: Check admin shift page elements
+Current URL: https://kintaikanri-playwright-tests.vercel.app/login
+
+[1A[2KAt shift page URL: https://kintaikanri-playwright-tests.vercel.app/login
+
+[1A[2KAll buttons on page: [ [32m'ログイン'[39m, [32m'管理者ログイン'[39m ]
+
+[1A[2KFound 0 potential tab buttons
+
+[1A[2KButton with filter visible: false
+
+[1A[2KText selector visible: false
+
+[1A[2Khas-text selector visible: false
+
+[1A[2K[13/14] [chromium] › tests\leave-approval.spec.ts:6:3 › Leave Request Approval Flow › Admin can approve leave request and employee sees notification
+[1A[2K  4) [chromium] › tests\leave-approval.spec.ts:6:3 › Leave Request Approval Flow › Admin can approve leave request and employee sees notification 
+
+    TimeoutError: page.waitForSelector: Timeout 10000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('table') to be visible[22m
+
+
+      19 |
+      20 |     // Wait for home page to load
+    > 21 |     await employeePage.waitForSelector('table', { timeout: 10000 });
+         |                        ^
+      22 |     console.log('✅ Employee logged in');
+      23 |
+      24 |     // Step 2: Submit leave request
+        at C:\ithe_app\kintaikanri-app\template-project\tests\leave-approval.spec.ts:21:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\leave-approval-Leave-Reque-9e517--employee-sees-notification-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\leave-approval-Leave-Reque-9e517--employee-sees-notification-chromium\error-context.md
+
+
+[1A[2K[14/14] [chromium] › tests\leave-approval.spec.ts:134:3 › Leave Request Approval Flow › Approved leave request shows approval badge in admin panel
+[1A[2K  5) [chromium] › tests\leave-approval.spec.ts:134:3 › Leave Request Approval Flow › Approved leave request shows approval badge in admin panel 
+
+    [31mTest timeout of 120000ms exceeded.[39m
+
+    Error: locator.click: Test ended.
+    Call log:
+    [2m  - waiting for locator('button:has-text("休み希望一覧")')[22m
+
+
+      156 |     // Click on "休み希望一覧" tab
+      157 |     const requestsTab = await adminPage.locator('button:has-text("休み希望一覧")');
+    > 158 |     await requestsTab.click();
+          |                       ^
+      159 |     await adminPage.waitForTimeout(500);
+      160 |
+      161 |     console.log('📋 Viewing leave requests...');
+        at C:\ithe_app\kintaikanri-app\template-project\tests\leave-approval.spec.ts:158:23
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\leave-approval-Leave-Reque-81003-proval-badge-in-admin-panel-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\leave-approval-Leave-Reque-81003-proval-badge-in-admin-panel-chromium\error-context.md
+
+
+[1A[2K  5 failed
+    [chromium] › tests\checkin-time.spec.ts:3:1 › Check-in time is recorded correctly in JST ───────
+    [chromium] › tests\comprehensive.spec.ts:7:3 › Comprehensive Integration Test - Attendance System › Full workflow: Employee leave request → Admin shift management → Notifications 
+    [chromium] › tests\leave-approval-api-debug.spec.ts:3:1 › Debug: Check approval API response ───
+    [chromium] › tests\leave-approval.spec.ts:6:3 › Leave Request Approval Flow › Admin can approve leave request and employee sees notification 
+    [chromium] › tests\leave-approval.spec.ts:134:3 › Leave Request Approval Flow › Approved leave request shows approval badge in admin panel 
+  9 passed (4.9m)

@@ -1,4 +1,4 @@
-import { recordCheckIn } from '@/lib/db';
+import { recordCheckIn, ensureDbInitialized } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 
@@ -8,6 +8,7 @@ const secret = new TextEncoder().encode(
 
 export async function POST(request: NextRequest) {
   try {
+    await ensureDbInitialized();
     const token = request.cookies.get('session')?.value;
 
     if (!token) {

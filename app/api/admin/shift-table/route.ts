@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 1. Get all active employees
-    const employees = await getEmployees().filter((e) => e.isActive === 1);
+    const employees = (await getEmployees()).filter((e) => e.isActive === 1);
 
     // 2. Build dates array for the month
     const dates = getMonthDates(month);

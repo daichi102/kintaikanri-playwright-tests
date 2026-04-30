@@ -9,3 +9,5 @@ build
 attendance.db*
 playwright-report
 test-results
+.vercel
+.env*.local

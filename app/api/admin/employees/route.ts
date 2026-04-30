@@ -1,9 +1,10 @@
-import { getEmployees, createEmployee } from '@/lib/db';
+import { getEmployees, createEmployee, ensureDbInitialized } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET() {
   try {
-    const employees = getEmployees();
+    await ensureDbInitialized();
+    const employees = await getEmployees();
     return NextResponse.json(employees);
   } catch (error) {
     console.error('Failed to fetch employees:', error);
@@ -16,6 +17,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    await ensureDbInitialized();
     const { employeeNo, name, pin } = await request.json();
 
     if (!employeeNo || !name || !pin) {
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const employee = createEmployee(employeeNo, name, pin);
+    const employee = await createEmployee(employeeNo, name, pin);
     return NextResponse.json(employee, { status: 201 });
   } catch (error: any) {
     console.error('Failed to create employee:', error);

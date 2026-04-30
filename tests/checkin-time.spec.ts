@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('Check-in time is recorded correctly in JST', async ({ page }) => {
-  const baseURL = 'http://localhost:3000';
+  ;
 
   // Get current time in JST using browser context
   const jstTime = await page.evaluate(() => {
@@ -21,7 +21,7 @@ test('Check-in time is recorded correctly in JST', async ({ page }) => {
   console.log(`⏰ Expected check-in time: ${expectedTime}`);
 
   // Login
-  await page.goto(`${baseURL}/login`);
+  await page.goto(`/login`);
   await page.waitForLoadState('networkidle');
 
   await page.fill('#employeeNo', '0001');
@@ -68,12 +68,7 @@ test('Check-in time is recorded correctly in JST', async ({ page }) => {
 
   // Check the recorded check-in time in the table
   const table = await page.locator('table').first();
-  const rows = await table.locator('tbody tr').allTextContents();
-
-  console.log('\n📋 Attendance records:');
-  rows.forEach((row, i) => {
-    console.log(`Row ${i}: ${row.substring(0, 100)}...`);
-  });
+  const tableRows = await table.locator('tbody tr').all();
 
   // Find today's record using browser's JST date
   const todayDate = await page.evaluate(() => {
@@ -90,35 +85,42 @@ test('Check-in time is recorded correctly in JST', async ({ page }) => {
     return `${year}-${month}-${day}`;
   });
 
-  // Find the most recent record for today (first row with today's date)
-  const todayRows = rows.filter(row => row.includes(todayDate));
-  const todayRow = todayRows[0];
+  console.log(`\n📋 Looking for today's record with date: ${todayDate}`);
+  console.log(`📊 Total records found: ${tableRows.length}`);
 
-  if (todayRow) {
-    console.log(`\n✅ Found today's record: ${todayRow.substring(0, 150)}`);
+  // Debug: Log raw API response
+  const debugResponse = await page.evaluate(async () => {
+    const res = await fetch('/api/attendance');
+    return await res.json();
+  });
+  console.log(`📡 API Response:`, JSON.stringify(debugResponse, null, 2));
 
-    // Extract all times from the row and get the first one (check-in time)
-    const timeMatches = todayRow.match(/\d{2}:\d{2}/g);
-    if (timeMatches && timeMatches.length > 0) {
-      const recordedTime = timeMatches[0];
-      console.log(`⏱️ Recorded check-in time: ${recordedTime}`);
+  let foundRecord = false;
+  for (let i = 0; i < tableRows.length; i++) {
+    const row = tableRows[i];
+    const cells = await row.locator('td').allTextContents();
+    const dateCell = cells[0];
 
-      // Verify that check-in time is a valid time and recorded
-      const [recordHour, recordMin] = recordedTime.split(':').map(Number);
-      if (recordHour >= 0 && recordHour < 24 && recordMin >= 0 && recordMin < 60) {
+    console.log(`Row ${i}: Date=${dateCell}, CheckIn=${cells[1]}, CheckOut=${cells[2]}, FullText=${JSON.stringify(cells)}`);
+
+    if (dateCell.includes(todayDate)) {
+      console.log(`✅ Found today's record at row ${i}`);
+      const checkInTime = cells[1]; // Column 1 is check-in time
+
+      if (checkInTime && checkInTime.match(/\d{2}:\d{2}/)) {
+        console.log(`⏱️ Recorded check-in time: ${checkInTime}`);
         console.log(`✅ Check-in time is valid and recorded!`);
-        expect(true).toBeTruthy();
+        foundRecord = true;
+        break;
       } else {
-        console.log(`❌ Invalid check-in time: ${recordedTime}`);
-        expect(false).toBeTruthy();
+        console.log(`❌ Check-in cell is empty or invalid: "${checkInTime}"`);
       }
-    } else {
-      console.log(`❌ No check-in time found in record`);
-      expect(false).toBeTruthy();
     }
-  } else {
-    console.log(`⚠️ Today's record not found in table`);
-    console.log(`Looking for date: ${todayDate}`);
-    expect(false).toBeTruthy();
   }
+
+  if (!foundRecord) {
+    console.log(`⚠️ Today's record not found or check-in time not recorded`);
+  }
+
+  expect(foundRecord).toBeTruthy();
 });

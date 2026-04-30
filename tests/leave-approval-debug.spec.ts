@@ -1,15 +1,15 @@
 import { test, expect } from '@playwright/test';
 
 test('Debug: Check admin shift page elements', async ({ page }) => {
-  const baseURL = 'http://localhost:3000';
+  ;
 
   // Login as admin
-  await page.goto(`${baseURL}/login`);
+  await page.goto(`/login`);
   await page.waitForLoadState('networkidle');
 
   await page.click('button:has-text("管理者ログイン")');
   await page.waitForSelector('#adminPassword');
-  await page.fill('#adminPassword', 'admin123');
+  await page.fill('#adminPassword', 'admin1234');
 
   const adminLoginBtn = await page.locator('button:has-text("管理者ログイン")').last();
   await adminLoginBtn.click();
@@ -19,7 +19,7 @@ test('Debug: Check admin shift page elements', async ({ page }) => {
   console.log('Current URL:', page.url());
 
   // Go directly to shift page
-  await page.goto(`${baseURL}/admin/shift`);
+  await page.goto(`/admin/shift`);
   await page.waitForLoadState('networkidle');
 
   console.log('At shift page URL:', page.url());

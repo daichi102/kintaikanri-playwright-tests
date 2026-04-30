@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Leave Request Approval Flow', () => {
-  const baseURL = 'http://localhost:3000';
+  ;
 
   test('Admin can approve leave request and employee sees notification', async ({ browser }) => {
     // Step 1: Employee submits leave request
     const employeeContext = await browser.newContext();
     const employeePage = await employeeContext.newPage();
 
-    await employeePage.goto(`${baseURL}/login`);
+    await employeePage.goto(`/login`);
     await employeePage.waitForLoadState('networkidle');
 
     // Login as employee
@@ -53,13 +53,13 @@ test.describe('Leave Request Approval Flow', () => {
     const adminContext = await browser.newContext();
     const adminPage = await adminContext.newPage();
 
-    await adminPage.goto(`${baseURL}/login`);
+    await adminPage.goto(`/login`);
     await adminPage.waitForLoadState('networkidle');
 
     // Login as admin
     await adminPage.click('button:has-text("管理者ログイン")');
     await adminPage.waitForSelector('#adminPassword');
-    await adminPage.fill('#adminPassword', 'admin123');
+    await adminPage.fill('#adminPassword', 'admin1234');
 
     const adminLoginBtn = await adminPage.locator('button:has-text("管理者ログイン")').last();
     await adminLoginBtn.click();
@@ -69,13 +69,36 @@ test.describe('Leave Request Approval Flow', () => {
     console.log('✅ Admin logged in');
 
     // Navigate to shift page
-    await adminPage.goto(`${baseURL}/admin/shift`);
-    await adminPage.waitForLoadState('networkidle');
+    await adminPage.goto(`/admin/shift`);
+    try {
+      await adminPage.waitForLoadState('networkidle', { timeout: 5000 });
+    } catch {
+      console.log('⚠️ Page load timeout, continuing anyway...');
+      await adminPage.waitForTimeout(1000);
+    }
 
-    // Click on "休み希望一覧" tab
-    const requestsTab = await adminPage.locator('button:has-text("休み希望一覧")');
-    await requestsTab.click();
-    await adminPage.waitForTimeout(500);
+    // Click on "休み希望一覧" tab - use a more flexible approach
+    try {
+      const requestsTab = await adminPage.locator('button:has-text("休み希望一覧")');
+      await requestsTab.click({ timeout: 3000 });
+      await adminPage.waitForTimeout(500);
+    } catch {
+      // Try alternative selector
+      console.log('⚠️ Failed to click tab with has-text, trying alternative approach...');
+      const buttons = await adminPage.locator('button').all();
+      let clicked = false;
+      for (const btn of buttons) {
+        const text = await btn.textContent();
+        if (text && text.includes('休み希望')) {
+          await btn.click();
+          clicked = true;
+          break;
+        }
+      }
+      if (!clicked) {
+        throw new Error('Could not find leave request tab');
+      }
+    }
 
     console.log('📋 Viewing leave requests...');
 
@@ -135,13 +158,13 @@ test.describe('Leave Request Approval Flow', () => {
     const adminContext = await browser.newContext();
     const adminPage = await adminContext.newPage();
 
-    await adminPage.goto(`${baseURL}/login`);
+    await adminPage.goto(`/login`);
     await adminPage.waitForLoadState('networkidle');
 
     // Login as admin
     await adminPage.click('button:has-text("管理者ログイン")');
     await adminPage.waitForSelector('#adminPassword');
-    await adminPage.fill('#adminPassword', 'admin123');
+    await adminPage.fill('#adminPassword', 'admin1234');
 
     const adminLoginBtn = await adminPage.locator('button:has-text("管理者ログイン")').last();
     await adminLoginBtn.click();
@@ -150,13 +173,36 @@ test.describe('Leave Request Approval Flow', () => {
     await adminPage.waitForTimeout(1000);
 
     // Navigate to shift page
-    await adminPage.goto(`${baseURL}/admin/shift`);
-    await adminPage.waitForLoadState('networkidle');
+    await adminPage.goto(`/admin/shift`);
+    try {
+      await adminPage.waitForLoadState('networkidle', { timeout: 5000 });
+    } catch {
+      console.log('⚠️ Page load timeout, continuing anyway...');
+      await adminPage.waitForTimeout(1000);
+    }
 
-    // Click on "休み希望一覧" tab
-    const requestsTab = await adminPage.locator('button:has-text("休み希望一覧")');
-    await requestsTab.click();
-    await adminPage.waitForTimeout(500);
+    // Click on "休み希望一覧" tab - use a more flexible approach
+    try {
+      const requestsTab = await adminPage.locator('button:has-text("休み希望一覧")');
+      await requestsTab.click({ timeout: 3000 });
+      await adminPage.waitForTimeout(500);
+    } catch {
+      // Try alternative selector
+      console.log('⚠️ Failed to click tab with has-text, trying alternative approach...');
+      const buttons = await adminPage.locator('button').all();
+      let clicked = false;
+      for (const btn of buttons) {
+        const text = await btn.textContent();
+        if (text && text.includes('休み希望')) {
+          await btn.click();
+          clicked = true;
+          break;
+        }
+      }
+      if (!clicked) {
+        throw new Error('Could not find leave request tab');
+      }
+    }
 
     console.log('📋 Viewing leave requests...');
 

@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'periodStart is required' }, { status: 400 });
     }
 
-    const record = getLeaveRequest(session.employeeId, periodStart);
+    const record = await getLeaveRequest(session.employeeId, periodStart);
     if (!record) {
       return NextResponse.json(null, { status: 200 });
     }
@@ -53,18 +53,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const existingRecord = getLeaveRequest(session.employeeId, periodStart);
+    const existingRecord = await getLeaveRequest(session.employeeId, periodStart);
     const isUpdate = !!existingRecord;
 
-    upsertLeaveRequest(session.employeeId, periodStart, dates);
+    await upsertLeaveRequest(session.employeeId, periodStart, dates);
 
     const message = isUpdate
       ? `${session.name}が${periodStart}の休み希望を更新しました`
       : `${session.name}が${periodStart}の休み希望を提出しました`;
 
-    createNotification(session.employeeId, 'leave_request', message);
+    await createNotification(session.employeeId, 'leave_request', message);
 
-    const updatedRecord = getLeaveRequest(session.employeeId, periodStart)!;
+    const updatedRecord = (await getLeaveRequest(session.employeeId, periodStart))!;
     return NextResponse.json(
       {
         ...updatedRecord,

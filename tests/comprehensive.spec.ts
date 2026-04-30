@@ -10,7 +10,7 @@ test.describe('Comprehensive Integration Test - Attendance System', () => {
     const employeePage = await employeeContext.newPage();
 
     // Login as employee
-    await employeePage.goto('http://localhost:3000/login');
+    await employeePage.goto('/login');
     await employeePage.waitForLoadState('networkidle');
 
     // Wait for login form to be visible
@@ -49,7 +49,7 @@ test.describe('Comprehensive Integration Test - Attendance System', () => {
     adminContext = await playwrightBrowser.newContext();
     const adminPage = await adminContext.newPage();
 
-    await adminPage.goto('http://localhost:3000/login');
+    await adminPage.goto('/login');
     await adminPage.waitForLoadState('networkidle');
 
     // Click admin login button

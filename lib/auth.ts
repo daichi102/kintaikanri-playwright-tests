@@ -1,5 +1,6 @@
 import { jwtVerify, SignJWT } from 'jose';
 import { cookies } from 'next/headers';
+import { ensureDbInitialized } from './db';
 
 export interface SessionPayload {
   employeeId: number;
@@ -37,6 +38,7 @@ export async function verifySession(
 }
 
 export async function getSessionFromCookie(): Promise<SessionPayload | null> {
+  await ensureDbInitialized();
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
 

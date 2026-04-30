@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyPin, getEmployeeByNo } from '@/lib/db';
+import { verifyPin, getEmployeeByNo, ensureDbInitialized } from '@/lib/db';
 import { createSession, COOKIE_CONFIG } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
+    await ensureDbInitialized();
     const { employeeNo, pin } = await request.json();
 
     if (!employeeNo || !pin) {
@@ -13,9 +14,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const employee = getEmployeeByNo(employeeNo);
+    const employee = await getEmployeeByNo(employeeNo);
 
-    if (!employee || !verifyPin(employeeNo, pin)) {
+    if (!employee || !(await verifyPin(employeeNo, pin))) {
       return NextResponse.json(
         { error: '従業員番号またはPINが正しくありません' },
         { status: 401 }
