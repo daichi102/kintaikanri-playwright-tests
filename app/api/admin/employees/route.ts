@@ -5,7 +5,14 @@ export async function GET() {
   try {
     await ensureDbInitialized();
     const employees = await getEmployees();
-    return NextResponse.json(employees);
+    const normalizedEmployees = employees.map((emp) => ({
+      id: emp.id,
+      employeeNo: emp.employeeNo,
+      name: emp.name,
+      isActive: emp.isActive,
+      createdAt: emp.createdAt,
+    }));
+    return NextResponse.json(normalizedEmployees);
   } catch (error) {
     console.error('Failed to fetch employees:', error);
     return NextResponse.json(

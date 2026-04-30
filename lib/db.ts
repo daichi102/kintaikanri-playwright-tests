@@ -15,6 +15,17 @@ function normalizeAttendanceRecord(row: any) {
   };
 }
 
+function normalizeEmployee(row: any) {
+  return {
+    id: row.id,
+    employeeNo: row.employeeno || row.employeeNo,
+    name: row.name,
+    isActive: row.isactive || row.isActive,
+    createdAt: row.createdat || row.createdAt,
+    pinHash: row.pinhash || row.pinHash,
+  };
+}
+
 function getPool(): Pool {
   if (!pool) {
     const connectionString = process.env.DATABASE_URL;
@@ -253,16 +264,7 @@ export async function getEmployeeByNo(employeeNo: string) {
     `SELECT * FROM employees WHERE employeeNo = $1 AND isActive = 1`,
     [employeeNo]
   );
-  return result as
-    | {
-        id: number;
-        employeeNo: string;
-        name: string;
-        pinHash: string;
-        isActive: number;
-        createdAt: string;
-      }
-    | undefined;
+  return result ? normalizeEmployee(result) : undefined;
 }
 
 export async function getEmployeeById(id: number) {
@@ -270,23 +272,14 @@ export async function getEmployeeById(id: number) {
     `SELECT * FROM employees WHERE id = $1`,
     [id]
   );
-  return result as
-    | {
-        id: number;
-        employeeNo: string;
-        name: string;
-        pinHash: string;
-        isActive: number;
-        createdAt: string;
-      }
-    | undefined;
+  return result ? normalizeEmployee(result) : undefined;
 }
 
 export async function getEmployees() {
   const result = await query(
     `SELECT id, employeeNo, name, isActive, createdAt FROM employees ORDER BY employeeNo`
   );
-  return result as Array<{
+  return result.map(normalizeEmployee) as Array<{
     id: number;
     employeeNo: string;
     name: string;
