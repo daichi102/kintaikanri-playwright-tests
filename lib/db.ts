@@ -336,31 +336,37 @@ export async function deleteEmployee(id: number) {
 
   // Delete related records first to avoid foreign key constraint violations
   try {
-    await query(`DELETE FROM attendance WHERE employeeid = $1`, [id]);
-  } catch {
-    // Silently ignore errors from non-existent or unrelated records
+    console.log(`Deleting attendance records for employee ${id}`);
+    await query(`DELETE FROM attendance WHERE "employeeId" = $1`, [id]);
+  } catch (err) {
+    console.error(`Error deleting attendance: ${err}`);
   }
 
   try {
-    await query(`DELETE FROM leave_requests WHERE employeeid = $1`, [id]);
-  } catch {
-    // Silently ignore errors
+    console.log(`Deleting leave_requests for employee ${id}`);
+    await query(`DELETE FROM leave_requests WHERE "employeeId" = $1`, [id]);
+  } catch (err) {
+    console.error(`Error deleting leave_requests: ${err}`);
   }
 
   try {
-    await query(`DELETE FROM admin_notifications WHERE employeeid = $1`, [id]);
-  } catch {
-    // Silently ignore errors
+    console.log(`Deleting admin_notifications for employee ${id}`);
+    await query(`DELETE FROM admin_notifications WHERE "employeeId" = $1`, [id]);
+  } catch (err) {
+    console.error(`Error deleting admin_notifications: ${err}`);
   }
 
   try {
-    await query(`DELETE FROM employee_notifications WHERE employeeid = $1`, [id]);
-  } catch {
-    // Silently ignore errors
+    console.log(`Deleting employee_notifications for employee ${id}`);
+    await query(`DELETE FROM employee_notifications WHERE "employeeId" = $1`, [id]);
+  } catch (err) {
+    console.error(`Error deleting employee_notifications: ${err}`);
   }
 
   // Finally delete the employee
+  console.log(`Deleting employee ${id}`);
   await query(`DELETE FROM employees WHERE id = $1`, [id]);
+  console.log(`Successfully deleted employee ${id}`);
   return employee;
 }
 

@@ -69,9 +69,12 @@ export async function DELETE(
     return NextResponse.json({ success: true, employee });
   } catch (error: any) {
     const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error('Failed to delete employee:', errorMsg, error);
+    const stack = error instanceof Error ? error.stack : '';
+    console.error('Failed to delete employee:', errorMsg);
+    console.error('Stack:', stack);
+    console.error('Full error:', error);
     return NextResponse.json(
-      { error: 'Failed to delete employee', details: errorMsg },
+      { error: 'Failed to delete employee', details: errorMsg, stack },
       { status: 500 }
     );
   }
