@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: 'html',
   timeout: 120000,
   use: {
-    baseURL: 'https://kintaikanri-playwright-tests.vercel.app',
+    baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     navigationTimeout: 30000,

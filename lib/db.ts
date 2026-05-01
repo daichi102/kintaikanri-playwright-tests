@@ -255,6 +255,18 @@ async function migrateToV3() {
       createdAt     TIMESTAMPTZ DEFAULT NOW()
     )
   `);
+
+  // Create employee_notifications table if it doesn't exist
+  await query(`
+    CREATE TABLE IF NOT EXISTS employee_notifications (
+      id            SERIAL PRIMARY KEY,
+      employeeId    INTEGER NOT NULL REFERENCES employees(id),
+      type          TEXT NOT NULL,
+      message       TEXT NOT NULL,
+      isRead        SMALLINT DEFAULT 0,
+      createdAt     TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
 }
 
 // 従業員関連の関数
@@ -322,6 +334,32 @@ export async function deleteEmployee(id: number) {
   const employee = await getEmployeeById(id);
   if (!employee) return null;
 
+  // Delete related records first to avoid foreign key constraint violations
+  try {
+    await query(`DELETE FROM attendance WHERE employeeid = $1`, [id]);
+  } catch {
+    // Silently ignore errors from non-existent or unrelated records
+  }
+
+  try {
+    await query(`DELETE FROM leave_requests WHERE employeeid = $1`, [id]);
+  } catch {
+    // Silently ignore errors
+  }
+
+  try {
+    await query(`DELETE FROM admin_notifications WHERE employeeid = $1`, [id]);
+  } catch {
+    // Silently ignore errors
+  }
+
+  try {
+    await query(`DELETE FROM employee_notifications WHERE employeeid = $1`, [id]);
+  } catch {
+    // Silently ignore errors
+  }
+
+  // Finally delete the employee
   await query(`DELETE FROM employees WHERE id = $1`, [id]);
   return employee;
 }
@@ -453,6 +491,29 @@ export async function recordCheckIn(employeeId: number, location: string, date?:
     );
   }
 
+  // Check if this is a re-punch-in (past date) and notify admin
+  if (date) {
+    const jstNow = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().split('T')[0];
+    if (date !== jstNow) {
+      const employee = await getEmployeeById(employeeId);
+      if (employee) {
+        await createNotification(employeeId, 're_punch_in', `従業員 ${employee.name} (${employee.employeeNo}) が ${date} の勤怠を再打刻しました`);
+      }
+    }
+  }
+
+  // Check for previous day's punch-out forget
+  const prevDate = new Date(new Date(targetDate).getTime() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const prevDayRecord = await queryOne(
+    `SELECT * FROM attendance WHERE employeeId = $1 AND date = $2`,
+    [employeeId, prevDate]
+  );
+
+  if (prevDayRecord && !prevDayRecord.checkouttime) {
+    // Previous day has no checkout - notify employee about punch-out forget
+    await createEmployeeNotification(employeeId, 'punch_out_forget', `前日 (${prevDate}) の退勤打刻を忘れているようです。確認してください。`);
+  }
+
   const result = await queryOne(
     `SELECT * FROM attendance WHERE employeeId = $1 AND date = $2`,
     [employeeId, targetDate]
@@ -504,6 +565,9 @@ export async function updateAttendanceRecord(
     location?: string | null;
   }
 ) {
+  // Get the record before update to track changes
+  const beforeUpdate = await queryOne(`SELECT * FROM attendance WHERE id = $1`, [id]);
+
   if (data.checkinTime !== undefined) {
     await query(`UPDATE attendance SET checkinTime = $1 WHERE id = $2`, [data.checkinTime, id]);
   }
@@ -512,6 +576,20 @@ export async function updateAttendanceRecord(
   }
   if (data.location !== undefined) {
     await query(`UPDATE attendance SET location = $1 WHERE id = $2`, [data.location, id]);
+  }
+
+  // Notify admin about the record change
+  if (beforeUpdate && (data.checkinTime !== undefined || data.checkoutTime !== undefined || data.location !== undefined)) {
+    const employee = await getEmployeeById(beforeUpdate.employeeid);
+    if (employee) {
+      let changeDetails = [];
+      if (data.checkinTime !== undefined) changeDetails.push(`出勤時刻: ${beforeUpdate.checkintime} → ${data.checkinTime}`);
+      if (data.checkoutTime !== undefined) changeDetails.push(`退勤時刻: ${beforeUpdate.checkouttime} → ${data.checkoutTime}`);
+      if (data.location !== undefined) changeDetails.push(`勤務場所: ${beforeUpdate.location} → ${data.location}`);
+
+      const message = `従業員 ${employee.name} (${employee.employeeNo}) の勤怠記録 (${beforeUpdate.date}) が変更されました: ${changeDetails.join(', ')}`;
+      await createNotification(beforeUpdate.employeeid, 'attendance_change', message);
+    }
   }
 
   const result = await queryOne(`SELECT * FROM attendance WHERE id = $1`, [id]);
@@ -640,6 +718,43 @@ export async function createNotification(employeeId: number, type: string, messa
     `INSERT INTO admin_notifications (employeeId, type, message) VALUES ($1, $2, $3)`,
     [employeeId, type, message]
   );
+}
+
+export async function createEmployeeNotification(employeeId: number, type: string, message: string) {
+  await query(
+    `INSERT INTO employee_notifications (employeeId, type, message) VALUES ($1, $2, $3)`,
+    [employeeId, type, message]
+  );
+}
+
+export async function getEmployeeNotifications(employeeId: number) {
+  const result = await query(`
+    SELECT * FROM employee_notifications
+    WHERE employeeId = $1
+    ORDER BY createdAt DESC
+    LIMIT 50
+  `, [employeeId]);
+
+  return result.map((r: any) => ({
+    id: r.id,
+    employeeId: r.employeeid || r.employeeId,
+    type: r.type,
+    message: r.message,
+    isRead: r.isread || r.isRead,
+    createdAt: r.createdat || r.createdAt,
+  }));
+}
+
+export async function getUnreadEmployeeNotificationCount(employeeId: number): Promise<number> {
+  const result = await query(
+    `SELECT COUNT(*) as count FROM employee_notifications WHERE employeeId = $1 AND isRead = 0`,
+    [employeeId]
+  );
+  return result[0].count || 0;
+}
+
+export async function markEmployeeNotificationsAsRead(employeeId: number) {
+  await query(`UPDATE employee_notifications SET isRead = 1 WHERE employeeId = $1 AND isRead = 0`, [employeeId]);
 }
 
 export async function getNotifications() {

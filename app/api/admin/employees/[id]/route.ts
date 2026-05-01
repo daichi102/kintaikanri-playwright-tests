@@ -56,6 +56,7 @@ export async function DELETE(
       );
     }
 
+    // Check if employee exists first
     const employee = await deleteEmployee(id);
 
     if (!employee) {
@@ -65,11 +66,12 @@ export async function DELETE(
       );
     }
 
-    return NextResponse.json(employee);
-  } catch (error) {
-    console.error('Failed to delete employee:', error);
+    return NextResponse.json({ success: true, employee });
+  } catch (error: any) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    console.error('Failed to delete employee:', errorMsg, error);
     return NextResponse.json(
-      { error: 'Failed to delete employee' },
+      { error: 'Failed to delete employee', details: errorMsg },
       { status: 500 }
     );
   }
